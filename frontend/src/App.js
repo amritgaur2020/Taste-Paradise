@@ -425,9 +425,15 @@ const InvoiceModal = ({ order, isOpen, onClose }) => {
                 <span className="font-medium">GST (5%):</span>
                 <span>₹{gstAmount.toFixed(2)}</span>
               </div>
-              <div className="flex justify-between py-2 border-t-2 border-orange-600 font-bold text-lg">
+              {order.status === 'cancelled' && (
+                <div className="flex justify-between py-2 border-b text-red-600">
+                  <span className="font-medium">Cancellation:</span>
+                  <span>-₹{finalTotal.toFixed(2)}</span>
+                </div>
+              )}
+              <div className={`flex justify-between py-2 border-t-2 border-orange-600 font-bold text-lg ${order.status === 'cancelled' ? 'text-red-600' : ''}`}>
                 <span>Total Amount:</span>
-                <span>₹{finalTotal.toFixed(2)}</span>
+                <span>{order.status === 'cancelled' ? '₹0.00 (REFUNDED)' : `₹${finalTotal.toFixed(2)}`}</span>
               </div>
             </div>
           </div>
