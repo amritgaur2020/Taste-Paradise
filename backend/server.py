@@ -382,6 +382,86 @@ async def get_dashboard_stats():
 async def health_check():
     return {"status": "healthy", "timestamp": datetime.now(timezone.utc)}
 
+# Table Management Endpoints
+@api_router.post("/tables", response_model=RestaurantTable)
+async def create_table(table_data: TableCreate):
+    table = RestaurantTable(**table_data.dict())
+    table_dict = prepare_for_mongo(table.dict())
+    await db.tables.insert_one(table_dict)
+    return table
+
+@api_router.get("/tables", response_model=List[RestaurantTable])
+async def get_tables():
+    tables = await db.tables.find().sort("table_number", 1).to_list(length=None)
+    return [RestaurantTable(**parse_from_mongo(table)) for table in tables]
+
+@api_router.put("/tables/{table_id}", response_model=RestaurantTable)
+async def update_table(table_id: str, update_data: TableUpdate):
+    update_dict = {k: v for k, v in update_data.dict().items() if v is not None}
+    
+    result = await db.tables.update_one(
+        {"id": table_id},
+        {"$set": update_dict}
+    )
+    
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Table not found")
+    
+    updated_table = await db.tables.find_one({"id": table_id})
+    return RestaurantTable(**parse_from_mongo(updated_table))
+
+@api_router.get("/tables/{table_number}/orders")
+async def get_table_orders(table_number: str):
+    orders = await db.orders.find({"table_number": table_number}).sort("created_at", -1).to_list(length=None)
+    return [Order(**parse_from_mongo(order)) for order in orders]
+
+@api_router.post("/tables/{table_number}/assign-order/{order_id}")
+async def assign_order_to_table(table_number: str, order_id: str):
+    # Update table with current order
+    table_result = await db.tables.update_one(
+        {"table_number": table_number},
+        {"$set": {"current_order_id": order_id, "status": "occupied"}}
+    )
+    
+    # Update order with table number
+    order_result = await db.orders.update_one(
+        {"id": order_id},
+        {"$set": {"table_number": table_number}}
+    )
+    
+    if table_result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Table not found")
+    if order_result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Order not found")
+    
+    return {"message": "Order assigned to table successfully"}
+
+@api_router.post("/tables/initialize-default")
+async def initialize_default_tables():
+    # Check if tables already exist
+    existing_count = await db.tables.count_documents({})
+    if existing_count > 0:
+        return {"message": f"Tables already exist ({existing_count} tables)"}
+    
+    # Create default table layout (4 tables as shown in image)
+    default_tables = [
+        {"table_number": "T1", "capacity": 4, "position_x": 0, "position_y": 0},
+        {"table_number": "T2", "capacity": 4, "position_x": 1, "position_y": 0},
+        {"table_number": "T3", "capacity": 6, "position_x": 2, "position_y": 0},
+        {"table_number": "T4", "capacity": 4, "position_x": 3, "position_y": 0},
+        {"table_number": "T5", "capacity": 2, "position_x": 0, "position_y": 1},
+        {"table_number": "T6", "capacity": 2, "position_x": 1, "position_y": 1},
+    ]
+    
+    created_tables = []
+    for table_data in default_tables:
+        table = RestaurantTable(**table_data)
+        table_dict = prepare_for_mongo(table.dict())
+        await db.tables.insert_one(table_dict)
+        created_tables.append(table)
+    
+    return {"message": f"Created {len(created_tables)} default tables", "tables": created_tables}
+
 # Include the router in the main app
 app.include_router(api_router)
 
