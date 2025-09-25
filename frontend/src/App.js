@@ -492,6 +492,23 @@ const Orders = () => {
     }
   };
 
+  const cancelOrder = async (orderId, customerName) => {
+    const confirmCancel = window.confirm(
+      `Are you sure you want to cancel the order for ${customerName || 'Walk-in Customer'}?\n\nThis action cannot be undone.`
+    );
+    
+    if (confirmCancel) {
+      try {
+        await axios.put(`${API}/orders/${orderId}`, { status: 'cancelled' });
+        refreshData();
+        alert('Order cancelled successfully!');
+      } catch (error) {
+        console.error('Error cancelling order:', error);
+        alert('Error cancelling order');
+      }
+    }
+  };
+
   const updatePaymentStatus = async (orderId, paymentStatus, paymentMethod = null) => {
     try {
       const updateData = { payment_status: paymentStatus };
