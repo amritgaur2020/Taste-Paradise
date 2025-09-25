@@ -493,6 +493,11 @@ const Dashboard = () => {
           </CardContent>
         </Card>
       </div>
+
+      {/* Table Management Section */}
+      <div className="mt-8">
+        <TableManagement onTableSelect={handleTableSelect} />
+      </div>
     </div>
   );
 };
