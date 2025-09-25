@@ -319,10 +319,142 @@ const Dashboard = () => {
   );
 };
 
+// Invoice Component
+const InvoiceModal = ({ order, isOpen, onClose }) => {
+  const currentDate = new Date();
+  const gstRate = 0.05; // 5% GST
+  const subtotal = order?.total_amount || 0;
+  const gstAmount = subtotal * gstRate;
+  const finalTotal = subtotal + gstAmount;
+
+  const printInvoice = () => {
+    window.print();
+  };
+
+  if (!order) return null;
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onClose}>
+      <DialogContent className="max-w-4xl">
+        <div className="invoice-container bg-white p-8" id="invoice-content">
+          {/* Invoice Header */}
+          <div className="border-b-2 border-orange-600 pb-4 mb-6">
+            <div className="flex justify-between items-start">
+              <div>
+                <h1 className="text-3xl font-bold text-orange-600">Taste Paradise</h1>
+                <p className="text-gray-600">Restaurant & Billing Service</p>
+                <p className="text-sm text-gray-500">123 Food Street, Flavor City, FC 12345</p>
+                <p className="text-sm text-gray-500">Phone: +91 98765 43210 | Email: info@tasteparadise.com</p>
+              </div>
+              <div className="text-right">
+                <h2 className="text-2xl font-bold text-gray-800">INVOICE</h2>
+                <p className="text-gray-600">#{order.id.slice(-8).toUpperCase()}</p>
+                <p className="text-sm text-gray-500">
+                  Date: {currentDate.toLocaleDateString('en-IN')}
+                </p>
+                <p className="text-sm text-gray-500">
+                  Time: {currentDate.toLocaleTimeString('en-IN')}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Customer Details */}
+          <div className="grid grid-cols-2 gap-8 mb-6">
+            <div>
+              <h3 className="font-bold text-gray-800 mb-2">Bill To:</h3>
+              <p className="text-gray-700">{order.customer_name || 'Walk-in Customer'}</p>
+              {order.table_number && (
+                <p className="text-gray-600">Table: {order.table_number}</p>
+              )}
+            </div>
+            <div>
+              <h3 className="font-bold text-gray-800 mb-2">Order Details:</h3>
+              <p className="text-gray-600">Status: <span className="capitalize">{order.status}</span></p>
+              <p className="text-gray-600">Payment: <span className="capitalize">{order.payment_status}</span></p>
+              {order.payment_method && (
+                <p className="text-gray-600">Method: <span className="capitalize">{order.payment_method}</span></p>
+              )}
+            </div>
+          </div>
+
+          {/* Items Table */}
+          <div className="mb-6">
+            <table className="w-full border-collapse">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="border border-gray-300 px-4 py-2 text-left">Item</th>
+                  <th className="border border-gray-300 px-4 py-2 text-center">Qty</th>
+                  <th className="border border-gray-300 px-4 py-2 text-right">Rate (₹)</th>
+                  <th className="border border-gray-300 px-4 py-2 text-right">Amount (₹)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {order.items.map((item, index) => (
+                  <tr key={index}>
+                    <td className="border border-gray-300 px-4 py-2">
+                      <div>
+                        <p className="font-medium">{item.menu_item_name}</p>
+                        {item.special_instructions && (
+                          <p className="text-sm text-gray-500 italic">Note: {item.special_instructions}</p>
+                        )}
+                      </div>
+                    </td>
+                    <td className="border border-gray-300 px-4 py-2 text-center">{item.quantity}</td>
+                    <td className="border border-gray-300 px-4 py-2 text-right">₹{item.price.toFixed(2)}</td>
+                    <td className="border border-gray-300 px-4 py-2 text-right">₹{(item.quantity * item.price).toFixed(2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Totals */}
+          <div className="flex justify-end mb-6">
+            <div className="w-64">
+              <div className="flex justify-between py-2 border-b">
+                <span className="font-medium">Subtotal:</span>
+                <span>₹{subtotal.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between py-2 border-b">
+                <span className="font-medium">GST (5%):</span>
+                <span>₹{gstAmount.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between py-2 border-t-2 border-orange-600 font-bold text-lg">
+                <span>Total Amount:</span>
+                <span>₹{finalTotal.toFixed(2)}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Footer */}
+          <div className="border-t pt-4 text-center text-gray-600">
+            <p className="text-sm">Thank you for dining with us at Taste Paradise!</p>
+            <p className="text-xs mt-2">GST No: 27AAAAA0000A1Z5 | FSSAI Lic: 12345678901234</p>
+            <p className="text-xs">This is a computer generated invoice.</p>
+          </div>
+        </div>
+
+        {/* Print Button */}
+        <div className="flex justify-end space-x-2 mt-4 no-print">
+          <Button variant="outline" onClick={onClose}>
+            Close
+          </Button>
+          <Button onClick={printInvoice} className="bg-orange-600 hover:bg-orange-700">
+            🖨️ Print Invoice
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
 // Orders Component
 const Orders = () => {
   const { orders, refreshData } = useRestaurant();
   const [selectedStatus, setSelectedStatus] = useState('all');
+  const [showInvoice, setShowInvoice] = useState(false);
+  const [selectedOrder, setSelectedOrder] = useState(null);
 
   const filteredOrders = selectedStatus === 'all' 
     ? orders 
@@ -357,6 +489,26 @@ const Orders = () => {
     } catch (error) {
       console.error('Error updating order status:', error);
     }
+  };
+
+  const updatePaymentStatus = async (orderId, paymentStatus, paymentMethod = null) => {
+    try {
+      const updateData = { payment_status: paymentStatus };
+      if (paymentMethod) {
+        updateData.payment_method = paymentMethod;
+      }
+      await axios.put(`${API}/orders/${orderId}`, updateData);
+      refreshData();
+      alert(`Payment marked as ${paymentStatus}!`);
+    } catch (error) {
+      console.error('Error updating payment status:', error);
+      alert('Error updating payment status');
+    }
+  };
+
+  const generateBill = (order) => {
+    setSelectedOrder(order);
+    setShowInvoice(true);
   };
 
   return (
