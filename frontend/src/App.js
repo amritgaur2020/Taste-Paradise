@@ -598,24 +598,44 @@ const Orders = () => {
                         <div className="flex flex-wrap gap-1">
                           {/* Order Status Actions */}
                           {order.status === 'pending' && (
-                            <Button 
-                              size="sm" 
-                              variant="outline"
-                              onClick={() => updateOrderStatus(order.id, 'cooking')}
-                              className="text-xs"
-                            >
-                              Start Cooking
-                            </Button>
+                            <>
+                              <Button 
+                                size="sm" 
+                                variant="outline"
+                                onClick={() => updateOrderStatus(order.id, 'cooking')}
+                                className="text-xs"
+                              >
+                                Start Cooking
+                              </Button>
+                              <Button 
+                                size="sm" 
+                                variant="outline"
+                                onClick={() => cancelOrder(order.id, order.customer_name)}
+                                className="text-xs bg-red-50 text-red-700 hover:bg-red-100"
+                              >
+                                ❌ Cancel
+                              </Button>
+                            </>
                           )}
                           {order.status === 'cooking' && (
-                            <Button 
-                              size="sm" 
-                              variant="outline"
-                              onClick={() => updateOrderStatus(order.id, 'ready')}
-                              className="text-xs"
-                            >
-                              Ready
-                            </Button>
+                            <>
+                              <Button 
+                                size="sm" 
+                                variant="outline"
+                                onClick={() => updateOrderStatus(order.id, 'ready')}
+                                className="text-xs"
+                              >
+                                Ready
+                              </Button>
+                              <Button 
+                                size="sm" 
+                                variant="outline"
+                                onClick={() => cancelOrder(order.id, order.customer_name)}
+                                className="text-xs bg-red-50 text-red-700 hover:bg-red-100"
+                              >
+                                ❌ Cancel
+                              </Button>
+                            </>
                           )}
                           {order.status === 'ready' && (
                             <Button 
@@ -627,8 +647,8 @@ const Orders = () => {
                             </Button>
                           )}
                           
-                          {/* Payment Actions */}
-                          {order.payment_status === 'pending' && (
+                          {/* Payment Actions - Only for non-cancelled orders */}
+                          {order.payment_status === 'pending' && order.status !== 'cancelled' && (
                             <>
                               <Button 
                                 size="sm" 
@@ -649,15 +669,29 @@ const Orders = () => {
                             </>
                           )}
                           
-                          {/* Bill Generation */}
-                          <Button 
-                            size="sm" 
-                            variant="outline"
-                            onClick={() => generateBill(order)}
-                            className="text-xs bg-orange-50 text-orange-700 hover:bg-orange-100"
-                          >
-                            🧾 Bill
-                          </Button>
+                          {/* Bill Generation - Only for served/paid orders */}
+                          {(order.status === 'served' || order.payment_status === 'paid') && order.status !== 'cancelled' && (
+                            <Button 
+                              size="sm" 
+                              variant="outline"
+                              onClick={() => generateBill(order)}
+                              className="text-xs bg-orange-50 text-orange-700 hover:bg-orange-100"
+                            >
+                              🧾 Bill
+                            </Button>
+                          )}
+
+                          {/* Show bill for cancelled orders too (for refund purposes) */}
+                          {order.status === 'cancelled' && (
+                            <Button 
+                              size="sm" 
+                              variant="outline"
+                              onClick={() => generateBill(order)}
+                              className="text-xs bg-gray-50 text-gray-700 hover:bg-gray-100"
+                            >
+                              🧾 Receipt
+                            </Button>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
