@@ -123,6 +123,26 @@ class DashboardStats(BaseModel):
     kitchen_status: KitchenStatus
     pending_payments: int
 
+class RestaurantTable(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    table_number: str
+    capacity: int = 4
+    status: TableStatus = TableStatus.AVAILABLE
+    current_order_id: Optional[str] = None
+    position_x: int = 0  # For layout positioning
+    position_y: int = 0
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class TableCreate(BaseModel):
+    table_number: str
+    capacity: int = 4
+    position_x: int = 0
+    position_y: int = 0
+
+class TableUpdate(BaseModel):
+    status: Optional[TableStatus] = None
+    current_order_id: Optional[str] = None
+
 def prepare_for_mongo(data: Dict[str, Any]) -> Dict[str, Any]:
     """Convert datetime objects to ISO strings for MongoDB storage"""
     for key, value in data.items():
