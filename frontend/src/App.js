@@ -371,7 +371,11 @@ const InvoiceModal = ({ order, isOpen, onClose }) => {
             </div>
             <div>
               <h3 className="font-bold text-gray-800 mb-2">Order Details:</h3>
-              <p className="text-gray-600">Status: <span className="capitalize">{order.status}</span></p>
+              <p className="text-gray-600">
+                Status: <span className={`capitalize ${order.status === 'cancelled' ? 'text-red-600 font-semibold' : ''}`}>
+                  {order.status === 'cancelled' ? '❌ CANCELLED' : order.status}
+                </span>
+              </p>
               <p className="text-gray-600">Payment: <span className="capitalize">{order.payment_status}</span></p>
               {order.payment_method && (
                 <p className="text-gray-600">Method: <span className="capitalize">{order.payment_method}</span></p>
