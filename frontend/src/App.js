@@ -908,9 +908,10 @@ const Orders = () => {
 // New Order Component
 const NewOrder = () => {
   const { menuItems, refreshData } = useRestaurant();
+  const location = useLocation();
   const [cart, setCart] = useState([]);
   const [customerName, setCustomerName] = useState('');
-  const [tableNumber, setTableNumber] = useState('');
+  const [tableNumber, setTableNumber] = useState(location.state?.selectedTable || '');
   const [selectedCategory, setSelectedCategory] = useState('all');
 
   const categories = ['all', ...new Set(menuItems.map(item => item.category))];
