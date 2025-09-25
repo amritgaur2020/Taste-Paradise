@@ -650,6 +650,13 @@ const Orders = () => {
           </Card>
         </TabsContent>
       </Tabs>
+      
+      {/* Invoice Modal */}
+      <InvoiceModal 
+        order={selectedOrder}
+        isOpen={showInvoice}
+        onClose={() => setShowInvoice(false)}
+      />
     </div>
   );
 };
