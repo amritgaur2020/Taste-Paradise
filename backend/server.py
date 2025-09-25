@@ -47,6 +47,12 @@ class KitchenStatus(str, Enum):
     BUSY = "busy"
     OFFLINE = "offline"
 
+class TableStatus(str, Enum):
+    AVAILABLE = "available"
+    OCCUPIED = "occupied"
+    RESERVED = "reserved"
+    CLEANING = "cleaning"
+
 # Models
 class MenuItem(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
