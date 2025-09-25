@@ -338,6 +338,8 @@ const RefreshDataButton = () => {
 // Dashboard Component
 const Dashboard = () => {
   const { dashboardStats, loading } = useRestaurant();
+  const navigate = useNavigate();
+  const [selectedTable, setSelectedTable] = useState(null);
 
   if (loading || !dashboardStats) {
     return <div className="flex justify-center items-center h-96">Loading...</div>;
@@ -349,6 +351,30 @@ const Dashboard = () => {
       case 'busy': return 'bg-yellow-100 text-yellow-800';
       case 'offline': return 'bg-red-100 text-red-800';
       default: return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  const handleTableSelect = (table) => {
+    setSelectedTable(table);
+    
+    // Show table actions dialog
+    const action = window.confirm(`Table ${table.table_number} (${table.status})\n\nActions:\nOK - Create New Order\nCancel - View Table Orders`);
+    
+    if (action) {
+      // Create new order for this table
+      navigate('/new-order', { state: { selectedTable: table.table_number } });
+    } else {
+      // View table orders or generate KOT
+      if (table.current_order_id) {
+        const kotAction = window.confirm(`Table ${table.table_number} has an active order.\n\nOK - Generate KOT\nCancel - View Orders`);
+        if (kotAction) {
+          navigate('/kot');
+        } else {
+          navigate('/orders');
+        }
+      } else {
+        navigate('/orders');
+      }
     }
   };
 
