@@ -71,6 +71,157 @@ const useRestaurant = () => {
   return context;
 };
 
+// Table Management Component
+const TableManagement = ({ onTableSelect }) => {
+  const { refreshData } = useRestaurant();
+  const [tables, setTables] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    fetchTables();
+  }, []);
+
+  const fetchTables = async () => {
+    try {
+      const response = await axios.get(`${API}/tables`);
+      setTables(response.data);
+      
+      // If no tables exist, create default ones
+      if (response.data.length === 0) {
+        await initializeDefaultTables();
+      }
+    } catch (error) {
+      console.error('Error fetching tables:', error);
+    }
+  };
+
+  const initializeDefaultTables = async () => {
+    try {
+      await axios.post(`${API}/tables/initialize-default`);
+      await fetchTables();
+    } catch (error) {
+      console.error('Error initializing tables:', error);
+    }
+  };
+
+  const getTableColor = (status) => {
+    switch (status) {
+      case 'available': return 'bg-teal-500 hover:bg-teal-600';
+      case 'occupied': return 'bg-red-500 hover:bg-red-600';
+      case 'reserved': return 'bg-yellow-500 hover:bg-yellow-600';
+      case 'cleaning': return 'bg-gray-500 hover:bg-gray-600';
+      default: return 'bg-teal-500 hover:bg-teal-600';
+    }
+  };
+
+  const getStatusIcon = (status) => {
+    switch (status) {
+      case 'available': return '✅';
+      case 'occupied': return '👥';
+      case 'reserved': return '📅';
+      case 'cleaning': return '🧹';
+      default: return '✅';
+    }
+  };
+
+  const handleTableClick = (table) => {
+    if (onTableSelect) {
+      onTableSelect(table);
+    }
+  };
+
+  const changeTableStatus = async (tableId, newStatus) => {
+    try {
+      await axios.put(`${API}/tables/${tableId}`, { status: newStatus });
+      await fetchTables();
+    } catch (error) {
+      console.error('Error updating table status:', error);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center space-x-2">
+          <div className="flex items-center space-x-2">
+            <span>🏪 Restaurant Tables</span>
+            <Button 
+              onClick={fetchTables} 
+              size="sm" 
+              variant="outline"
+              disabled={loading}
+            >
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            </Button>
+          </div>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        {/* Legend */}
+        <div className="flex flex-wrap items-center gap-4 mb-6 text-sm">
+          <div className="flex items-center space-x-2">
+            <div className="w-4 h-4 bg-teal-500 rounded"></div>
+            <span>Available</span>
+          </div>
+          <div className="flex items-center space-x-2">
+            <div className="w-4 h-4 bg-red-500 rounded"></div>
+            <span>Occupied</span>
+          </div>
+          <div className="flex items-center space-x-2">
+            <div className="w-4 h-4 bg-yellow-500 rounded"></div>
+            <span>Reserved</span>
+          </div>
+          <div className="flex items-center space-x-2">
+            <div className="w-4 h-4 bg-gray-500 rounded"></div>
+            <span>Cleaning</span>
+          </div>
+        </div>
+
+        {/* Tables Grid */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+          {tables.map((table) => (
+            <div
+              key={table.id}
+              className={`relative aspect-square rounded-lg cursor-pointer transition-all duration-200 transform hover:scale-105 ${getTableColor(table.status)} text-white flex flex-col items-center justify-center p-4 shadow-md`}
+              onClick={() => handleTableClick(table)}
+            >
+              <div className="text-xl font-bold">{table.table_number}</div>
+              <div className="text-sm opacity-90">Cap: {table.capacity}</div>
+              <div className="absolute top-1 right-1 text-lg">
+                {getStatusIcon(table.status)}
+              </div>
+              
+              {/* Quick Status Change */}
+              <div className="absolute bottom-1 left-1 right-1">
+                <select
+                  className="w-full text-xs bg-white/20 text-white rounded px-1 py-0.5"
+                  value={table.status}
+                  onChange={(e) => {
+                    e.stopPropagation();
+                    changeTableStatus(table.id, e.target.value);
+                  }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <option value="available">Available</option>
+                  <option value="occupied">Occupied</option>
+                  <option value="reserved">Reserved</option>
+                  <option value="cleaning">Cleaning</option>
+                </select>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {tables.length === 0 && (
+          <div className="text-center py-8 text-gray-500">
+            <p>No tables found. Initializing default tables...</p>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+};
+
 // Restaurant Context Provider
 const RestaurantProvider = ({ children }) => {
   const [orders, setOrders] = useState([]);
