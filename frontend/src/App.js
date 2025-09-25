@@ -562,17 +562,29 @@ const Orders = () => {
                         </Badge>
                       </TableCell>
                       <TableCell>
-                        <Badge variant={order.payment_status === 'paid' ? 'default' : 'secondary'}>
-                          {order.payment_status}
-                        </Badge>
+                        <div className="flex items-center space-x-2">
+                          <Badge 
+                            variant={order.payment_status === 'paid' ? 'default' : 'secondary'}
+                            className={order.payment_status === 'paid' ? 'bg-green-100 text-green-800' : ''}
+                          >
+                            {order.payment_status}
+                          </Badge>
+                          {order.payment_method && (
+                            <Badge variant="outline" className="text-xs">
+                              {order.payment_method}
+                            </Badge>
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell>
-                        <div className="flex space-x-2">
+                        <div className="flex flex-wrap gap-1">
+                          {/* Order Status Actions */}
                           {order.status === 'pending' && (
                             <Button 
                               size="sm" 
                               variant="outline"
                               onClick={() => updateOrderStatus(order.id, 'cooking')}
+                              className="text-xs"
                             >
                               Start Cooking
                             </Button>
@@ -582,6 +594,7 @@ const Orders = () => {
                               size="sm" 
                               variant="outline"
                               onClick={() => updateOrderStatus(order.id, 'ready')}
+                              className="text-xs"
                             >
                               Ready
                             </Button>
@@ -590,10 +603,43 @@ const Orders = () => {
                             <Button 
                               size="sm" 
                               onClick={() => updateOrderStatus(order.id, 'served')}
+                              className="text-xs"
                             >
                               Served
                             </Button>
                           )}
+                          
+                          {/* Payment Actions */}
+                          {order.payment_status === 'pending' && (
+                            <>
+                              <Button 
+                                size="sm" 
+                                variant="outline"
+                                onClick={() => updatePaymentStatus(order.id, 'paid', 'cash')}
+                                className="text-xs bg-green-50 text-green-700 hover:bg-green-100"
+                              >
+                                💰 Cash
+                              </Button>
+                              <Button 
+                                size="sm" 
+                                variant="outline"
+                                onClick={() => updatePaymentStatus(order.id, 'paid', 'online')}
+                                className="text-xs bg-blue-50 text-blue-700 hover:bg-blue-100"
+                              >
+                                💳 Online
+                              </Button>
+                            </>
+                          )}
+                          
+                          {/* Bill Generation */}
+                          <Button 
+                            size="sm" 
+                            variant="outline"
+                            onClick={() => generateBill(order)}
+                            className="text-xs bg-orange-50 text-orange-700 hover:bg-orange-100"
+                          >
+                            🧾 Bill
+                          </Button>
                         </div>
                       </TableCell>
                     </TableRow>
