@@ -52,7 +52,8 @@ import {
   CheckCircle,
   XCircle,
   AlertCircle,
-  RefreshCw
+  RefreshCw,
+  Receipt
 } from "lucide-react";
 import "./App.css";
 
