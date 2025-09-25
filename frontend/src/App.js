@@ -1,53 +1,978 @@
-import { useEffect } from "react";
-import "./App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import React, { useState, useEffect, createContext, useContext } from "react";
+import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
+import { 
+  Card, 
+  CardContent, 
+  CardHeader, 
+  CardTitle 
+} from "./components/ui/card";
+import { Button } from "./components/ui/button";
+import { Badge } from "./components/ui/badge";
+import { 
+  Tabs, 
+  TabsContent, 
+  TabsList, 
+  TabsTrigger 
+} from "./components/ui/tabs";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "./components/ui/table";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "./components/ui/dialog";
+import { Input } from "./components/ui/input";
+import { Label } from "./components/ui/label";
+import { Textarea } from "./components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "./components/ui/select";
+import { 
+  ChefHat, 
+  DollarSign, 
+  Clock, 
+  Users, 
+  Plus, 
+  Edit3, 
+  Trash2,
+  Eye,
+  CheckCircle,
+  XCircle,
+  AlertCircle,
+  RefreshCw
+} from "lucide-react";
+import "./App.css";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-const Home = () => {
-  const helloWorldApi = async () => {
+// Context for sharing state across components
+const RestaurantContext = createContext();
+
+const useRestaurant = () => {
+  const context = useContext(RestaurantContext);
+  if (!context) {
+    throw new Error('useRestaurant must be used within RestaurantProvider');
+  }
+  return context;
+};
+
+// Restaurant Context Provider
+const RestaurantProvider = ({ children }) => {
+  const [orders, setOrders] = useState([]);
+  const [menuItems, setMenuItems] = useState([]);
+  const [dashboardStats, setDashboardStats] = useState(null);
+  const [kots, setKots] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  const refreshData = async () => {
+    setLoading(true);
     try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
+      const [ordersRes, menuRes, statsRes, kotsRes] = await Promise.all([
+        axios.get(`${API}/orders`),
+        axios.get(`${API}/menu`),
+        axios.get(`${API}/dashboard`),
+        axios.get(`${API}/kot`)
+      ]);
+      
+      setOrders(ordersRes.data);
+      setMenuItems(menuRes.data);
+      setDashboardStats(statsRes.data);
+      setKots(kotsRes.data);
+    } catch (error) {
+      console.error('Error refreshing data:', error);
     }
+    setLoading(false);
   };
 
   useEffect(() => {
-    helloWorldApi();
+    refreshData();
   }, []);
 
+  const value = {
+    orders,
+    setOrders,
+    menuItems,
+    setMenuItems,
+    dashboardStats,
+    setDashboardStats,
+    kots,
+    setKots,
+    loading,
+    refreshData
+  };
+
   return (
-    <div>
-      <header className="App-header">
-        <a
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
+    <RestaurantContext.Provider value={value}>
+      {children}
+    </RestaurantContext.Provider>
+  );
+};
+
+// Navigation Component
+const Navigation = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+  
+  const navItems = [
+    { path: '/dashboard', label: 'Dashboard', icon: DollarSign },
+    { path: '/orders', label: 'Orders', icon: Users },
+    { path: '/new-order', label: 'New Order', icon: Plus },
+    { path: '/kot', label: 'KOT', icon: ChefHat },
+    { path: '/menu', label: 'Menu', icon: Edit3 }
+  ];
+
+  return (
+    <div className="border-b bg-white shadow-sm">
+      <div className="max-w-7xl mx-auto px-4">
+        <div className="flex items-center justify-between h-16">
+          <div className="flex items-center space-x-8">
+            <h1 className="text-2xl font-bold text-orange-600">Taste Paradise</h1>
+            <nav className="hidden md:flex space-x-1">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = location.pathname === item.path;
+                return (
+                  <Button
+                    key={item.path}
+                    variant={isActive ? "default" : "ghost"}
+                    className={`flex items-center space-x-2 ${isActive ? 'bg-orange-100 text-orange-700' : ''}`}
+                    onClick={() => navigate(item.path)}
+                  >
+                    <Icon className="h-4 w-4" />
+                    <span>{item.label}</span>
+                  </Button>
+                );
+              })}
+            </nav>
+          </div>
+          <RefreshDataButton />
+        </div>
+      </div>
     </div>
   );
 };
 
+const RefreshDataButton = () => {
+  const { refreshData, loading } = useRestaurant();
+  
+  return (
+    <Button 
+      onClick={refreshData} 
+      disabled={loading}
+      variant="outline"
+      size="sm"
+      className="flex items-center space-x-2"
+    >
+      <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+      <span>Refresh</span>
+    </Button>
+  );
+};
+
+// Dashboard Component
+const Dashboard = () => {
+  const { dashboardStats, loading } = useRestaurant();
+
+  if (loading || !dashboardStats) {
+    return <div className="flex justify-center items-center h-96">Loading...</div>;
+  }
+
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'active': return 'bg-green-100 text-green-800';
+      case 'busy': return 'bg-yellow-100 text-yellow-800';
+      case 'offline': return 'bg-red-100 text-red-800';
+      default: return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  return (
+    <div className="max-w-7xl mx-auto p-6 space-y-6">
+      <div className="flex justify-between items-center">
+        <h2 className="text-3xl font-bold text-gray-900">Restaurant Dashboard</h2>
+        <div className="text-sm text-gray-500">
+          {new Date().toLocaleDateString('en-US', { 
+            weekday: 'long', 
+            year: 'numeric', 
+            month: 'long', 
+            day: 'numeric' 
+          })}
+        </div>
+      </div>
+      
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-blue-700">Today's Orders</CardTitle>
+            <Users className="h-4 w-4 text-blue-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-blue-900">{dashboardStats.today_orders}</div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-green-700">Today's Revenue</CardTitle>
+            <DollarSign className="h-4 w-4 text-green-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-green-900">₹{dashboardStats.today_revenue.toFixed(2)}</div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-gradient-to-br from-orange-50 to-orange-100 border-orange-200">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-orange-700">Kitchen Status</CardTitle>
+            <ChefHat className="h-4 w-4 text-orange-600" />
+          </CardHeader>
+          <CardContent>
+            <Badge className={`${getStatusColor(dashboardStats.kitchen_status)} capitalize`}>
+              {dashboardStats.kitchen_status}
+            </Badge>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-purple-700">Pending Payments</CardTitle>
+            <Clock className="h-4 w-4 text-purple-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-purple-900">{dashboardStats.pending_payments}</div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>Order Status Overview</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex justify-between items-center">
+              <span className="text-sm font-medium">Pending Orders</span>
+              <Badge variant="secondary">{dashboardStats.pending_orders}</Badge>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="text-sm font-medium">Cooking Orders</span>
+              <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-300">
+                {dashboardStats.cooking_orders}
+              </Badge>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="text-sm font-medium">Ready Orders</span>
+              <Badge variant="outline" className="bg-green-50 text-green-700 border-green-300">
+                {dashboardStats.ready_orders}
+              </Badge>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="text-sm font-medium">Served Today</span>
+              <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-300">
+                {dashboardStats.served_orders}
+              </Badge>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Quick Actions</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Button className="w-full justify-start bg-orange-600 hover:bg-orange-700" asChild>
+              <a href="/new-order">
+                <Plus className="mr-2 h-4 w-4" />
+                Create New Order
+              </a>
+            </Button>
+            <Button variant="outline" className="w-full justify-start" asChild>
+              <a href="/orders">
+                <Eye className="mr-2 h-4 w-4" />
+                View All Orders
+              </a>
+            </Button>
+            <Button variant="outline" className="w-full justify-start" asChild>
+              <a href="/kot">
+                <ChefHat className="mr-2 h-4 w-4" />
+                Kitchen Orders
+              </a>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+};
+
+// Orders Component
+const Orders = () => {
+  const { orders, refreshData } = useRestaurant();
+  const [selectedStatus, setSelectedStatus] = useState('all');
+
+  const filteredOrders = selectedStatus === 'all' 
+    ? orders 
+    : orders.filter(order => order.status === selectedStatus);
+
+  const getStatusIcon = (status) => {
+    switch (status) {
+      case 'pending': return <Clock className="h-4 w-4 text-yellow-500" />;
+      case 'cooking': return <ChefHat className="h-4 w-4 text-blue-500" />;
+      case 'ready': return <CheckCircle className="h-4 w-4 text-green-500" />;
+      case 'served': return <CheckCircle className="h-4 w-4 text-gray-500" />;
+      case 'cancelled': return <XCircle className="h-4 w-4 text-red-500" />;
+      default: return <AlertCircle className="h-4 w-4 text-gray-500" />;
+    }
+  };
+
+  const getStatusBadge = (status) => {
+    const colors = {
+      pending: 'bg-yellow-100 text-yellow-800',
+      cooking: 'bg-blue-100 text-blue-800',
+      ready: 'bg-green-100 text-green-800',
+      served: 'bg-gray-100 text-gray-800',
+      cancelled: 'bg-red-100 text-red-800'
+    };
+    return `${colors[status]} capitalize`;
+  };
+
+  const updateOrderStatus = async (orderId, newStatus) => {
+    try {
+      await axios.put(`${API}/orders/${orderId}`, { status: newStatus });
+      refreshData();
+    } catch (error) {
+      console.error('Error updating order status:', error);
+    }
+  };
+
+  return (
+    <div className="max-w-7xl mx-auto p-6 space-y-6">
+      <div className="flex justify-between items-center">
+        <h2 className="text-3xl font-bold text-gray-900">Order Management</h2>
+      </div>
+
+      <Tabs value={selectedStatus} onValueChange={setSelectedStatus}>
+        <TabsList className="grid w-full grid-cols-6">
+          <TabsTrigger value="all">All Orders</TabsTrigger>
+          <TabsTrigger value="pending">Pending</TabsTrigger>
+          <TabsTrigger value="cooking">Cooking</TabsTrigger>
+          <TabsTrigger value="ready">Ready</TabsTrigger>
+          <TabsTrigger value="served">Served</TabsTrigger>
+          <TabsTrigger value="cancelled">Cancelled</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value={selectedStatus} className="mt-6">
+          <Card>
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Order ID</TableHead>
+                    <TableHead>Customer</TableHead>
+                    <TableHead>Table</TableHead>
+                    <TableHead>Items</TableHead>
+                    <TableHead>Total</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Payment</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredOrders.map((order) => (
+                    <TableRow key={order.id}>
+                      <TableCell className="font-mono text-sm">
+                        {order.id.slice(-8)}
+                      </TableCell>
+                      <TableCell>{order.customer_name || 'Walk-in'}</TableCell>
+                      <TableCell>{order.table_number || 'N/A'}</TableCell>
+                      <TableCell>{order.items.length} items</TableCell>
+                      <TableCell className="font-semibold">₹{order.total_amount.toFixed(2)}</TableCell>
+                      <TableCell>
+                        <Badge className={getStatusBadge(order.status)}>
+                          <div className="flex items-center space-x-1">
+                            {getStatusIcon(order.status)}
+                            <span>{order.status}</span>
+                          </div>
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={order.payment_status === 'paid' ? 'default' : 'secondary'}>
+                          {order.payment_status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex space-x-2">
+                          {order.status === 'pending' && (
+                            <Button 
+                              size="sm" 
+                              variant="outline"
+                              onClick={() => updateOrderStatus(order.id, 'cooking')}
+                            >
+                              Start Cooking
+                            </Button>
+                          )}
+                          {order.status === 'cooking' && (
+                            <Button 
+                              size="sm" 
+                              variant="outline"
+                              onClick={() => updateOrderStatus(order.id, 'ready')}
+                            >
+                              Ready
+                            </Button>
+                          )}
+                          {order.status === 'ready' && (
+                            <Button 
+                              size="sm" 
+                              onClick={() => updateOrderStatus(order.id, 'served')}
+                            >
+                              Served
+                            </Button>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+};
+
+// New Order Component
+const NewOrder = () => {
+  const { menuItems, refreshData } = useRestaurant();
+  const [cart, setCart] = useState([]);
+  const [customerName, setCustomerName] = useState('');
+  const [tableNumber, setTableNumber] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('all');
+
+  const categories = ['all', ...new Set(menuItems.map(item => item.category))];
+  const filteredItems = selectedCategory === 'all' 
+    ? menuItems.filter(item => item.is_available)
+    : menuItems.filter(item => item.category === selectedCategory && item.is_available);
+
+  const addToCart = (menuItem) => {
+    const existingItem = cart.find(item => item.menu_item_id === menuItem.id);
+    if (existingItem) {
+      setCart(cart.map(item =>
+        item.menu_item_id === menuItem.id
+          ? { ...item, quantity: item.quantity + 1 }
+          : item
+      ));
+    } else {
+      setCart([...cart, {
+        menu_item_id: menuItem.id,
+        menu_item_name: menuItem.name,
+        quantity: 1,
+        price: menuItem.price,
+        special_instructions: ''
+      }]);
+    }
+  };
+
+  const updateQuantity = (menuItemId, newQuantity) => {
+    if (newQuantity === 0) {
+      setCart(cart.filter(item => item.menu_item_id !== menuItemId));
+    } else {
+      setCart(cart.map(item =>
+        item.menu_item_id === menuItemId
+          ? { ...item, quantity: newQuantity }
+          : item
+      ));
+    }
+  };
+
+  const getTotalAmount = () => {
+    return cart.reduce((total, item) => total + (item.quantity * item.price), 0);
+  };
+
+  const submitOrder = async () => {
+    if (cart.length === 0) {
+      alert('Please add items to cart');
+      return;
+    }
+
+    try {
+      await axios.post(`${API}/orders`, {
+        customer_name: customerName,
+        table_number: tableNumber,
+        items: cart
+      });
+      
+      // Reset form
+      setCart([]);
+      setCustomerName('');
+      setTableNumber('');
+      
+      alert('Order created successfully!');
+      refreshData();
+    } catch (error) {
+      console.error('Error creating order:', error);
+      alert('Error creating order');
+    }
+  };
+
+  return (
+    <div className="max-w-7xl mx-auto p-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Menu Items */}
+        <div className="lg:col-span-2 space-y-6">
+          <div className="flex justify-between items-center">
+            <h2 className="text-3xl font-bold text-gray-900">New Order</h2>
+            <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+              <SelectTrigger className="w-48">
+                <SelectValue placeholder="Select category" />
+              </SelectTrigger>
+              <SelectContent>
+                {categories.map(category => (
+                  <SelectItem key={category} value={category}>
+                    {category === 'all' ? 'All Categories' : category}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {filteredItems.map((item) => (
+              <Card key={item.id} className="hover:shadow-lg transition-shadow cursor-pointer">
+                <CardContent className="p-4">
+                  <div className="flex justify-between items-start mb-3">
+                    <div className="flex-1">
+                      <h3 className="font-semibold text-lg">{item.name}</h3>
+                      <p className="text-gray-600 text-sm mb-2">{item.description}</p>
+                      <div className="flex items-center justify-between">
+                        <span className="text-2xl font-bold text-orange-600">₹{item.price}</span>
+                        <Badge variant="outline" className="text-xs">{item.category}</Badge>
+                      </div>
+                    </div>
+                  </div>
+                  <Button 
+                    onClick={() => addToCart(item)} 
+                    className="w-full bg-orange-600 hover:bg-orange-700"
+                  >
+                    Add to Cart
+                  </Button>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+
+        {/* Cart */}
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Order Details</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div>
+                <Label htmlFor="customer-name">Customer Name</Label>
+                <Input
+                  id="customer-name"
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder="Enter customer name"
+                />
+              </div>
+              <div>
+                <Label htmlFor="table-number">Table Number</Label>
+                <Input
+                  id="table-number"
+                  value={tableNumber}
+                  onChange={(e) => setTableNumber(e.target.value)}
+                  placeholder="Enter table number"
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Cart ({cart.length} items)</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {cart.length === 0 ? (
+                <p className="text-gray-500 text-center py-4">No items in cart</p>
+              ) : (
+                <div className="space-y-4">
+                  {cart.map((item) => (
+                    <div key={item.menu_item_id} className="flex items-center justify-between p-2 border rounded">
+                      <div className="flex-1">
+                        <h4 className="font-semibold">{item.menu_item_name}</h4>
+                        <p className="text-sm text-gray-600">₹{item.price} each</p>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => updateQuantity(item.menu_item_id, item.quantity - 1)}
+                        >
+                          -
+                        </Button>
+                        <span className="w-8 text-center">{item.quantity}</span>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => updateQuantity(item.menu_item_id, item.quantity + 1)}
+                        >
+                          +
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                  
+                  <div className="border-t pt-4">
+                    <div className="flex justify-between items-center text-lg font-bold">
+                      <span>Total:</span>
+                      <span className="text-orange-600">₹{getTotalAmount().toFixed(2)}</span>
+                    </div>
+                    <Button 
+                      onClick={submitOrder} 
+                      className="w-full mt-4 bg-orange-600 hover:bg-orange-700"
+                    >
+                      Place Order
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// KOT Component
+const KOTScreen = () => {
+  const { orders, kots, refreshData } = useRestaurant();
+
+  const generateKOT = async (orderId) => {
+    try {
+      await axios.post(`${API}/kot/${orderId}`);
+      refreshData();
+      alert('KOT generated successfully!');
+    } catch (error) {
+      console.error('Error generating KOT:', error);
+      alert('Error generating KOT');
+    }
+  };
+
+  const activeOrders = orders.filter(order => 
+    ['pending', 'cooking', 'ready'].includes(order.status)
+  );
+
+  return (
+    <div className="max-w-7xl mx-auto p-6 space-y-6">
+      <h2 className="text-3xl font-bold text-gray-900">Kitchen Order Tickets (KOT)</h2>
+      
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Pending KOTs */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Orders Needing KOT</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {activeOrders.filter(order => !order.kot_generated).map((order) => (
+              <div key={order.id} className="border rounded p-4 mb-4">
+                <div className="flex justify-between items-center mb-2">
+                  <h3 className="font-semibold">Order #{order.id.slice(-6)}</h3>
+                  <Button 
+                    size="sm" 
+                    onClick={() => generateKOT(order.id)}
+                    className="bg-orange-600 hover:bg-orange-700"
+                  >
+                    Generate KOT
+                  </Button>
+                </div>
+                <p className="text-sm text-gray-600 mb-2">
+                  {order.customer_name || 'Walk-in'} - Table {order.table_number || 'N/A'}
+                </p>
+                <div className="space-y-1">
+                  {order.items.map((item, idx) => (
+                    <div key={idx} className="flex justify-between text-sm">
+                      <span>{item.quantity}x {item.menu_item_name}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+
+        {/* Generated KOTs */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Recent KOTs</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {kots.slice(0, 10).map((kot) => (
+              <div key={kot.id} className="border rounded p-4 mb-4 bg-gray-50">
+                <div className="flex justify-between items-center mb-2">
+                  <h3 className="font-semibold">{kot.order_number}</h3>
+                  <Badge className="bg-green-100 text-green-800">
+                    {kot.status}
+                  </Badge>
+                </div>
+                <p className="text-sm text-gray-600 mb-2">
+                  Table {kot.table_number || 'N/A'} - {new Date(kot.created_at).toLocaleTimeString()}
+                </p>
+                <div className="space-y-1">
+                  {kot.items.map((item, idx) => (
+                    <div key={idx} className="flex justify-between text-sm">
+                      <span>{item.quantity}x {item.menu_item_name}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+};
+
+// Menu Management Component
+const MenuManagement = () => {
+  const { menuItems, refreshData } = useRestaurant();
+  const [isAddingItem, setIsAddingItem] = useState(false);
+  const [editingItem, setEditingItem] = useState(null);
+  const [formData, setFormData] = useState({
+    name: '',
+    description: '',
+    price: '',
+    category: '',
+    preparation_time: 15
+  });
+
+  const resetForm = () => {
+    setFormData({
+      name: '',
+      description: '',
+      price: '',
+      category: '',
+      preparation_time: 15
+    });
+    setIsAddingItem(false);
+    setEditingItem(null);
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const data = {
+        ...formData,
+        price: parseFloat(formData.price)
+      };
+
+      if (editingItem) {
+        await axios.put(`${API}/menu/${editingItem.id}`, data);
+      } else {
+        await axios.post(`${API}/menu`, data);
+      }
+      
+      refreshData();
+      resetForm();
+      alert(editingItem ? 'Menu item updated!' : 'Menu item added!');
+    } catch (error) {
+      console.error('Error saving menu item:', error);
+      alert('Error saving menu item');
+    }
+  };
+
+  const deleteItem = async (itemId) => {
+    if (window.confirm('Are you sure you want to delete this item?')) {
+      try {
+        await axios.delete(`${API}/menu/${itemId}`);
+        refreshData();
+        alert('Menu item deleted!');
+      } catch (error) {
+        console.error('Error deleting menu item:', error);
+        alert('Error deleting menu item');
+      }
+    }
+  };
+
+  const startEdit = (item) => {
+    setEditingItem(item);
+    setFormData({
+      name: item.name,
+      description: item.description,
+      price: item.price.toString(),
+      category: item.category,
+      preparation_time: item.preparation_time
+    });
+    setIsAddingItem(true);
+  };
+
+  return (
+    <div className="max-w-7xl mx-auto p-6 space-y-6">
+      <div className="flex justify-between items-center">
+        <h2 className="text-3xl font-bold text-gray-900">Menu Management</h2>
+        <Button 
+          onClick={() => setIsAddingItem(true)}
+          className="bg-orange-600 hover:bg-orange-700"
+        >
+          <Plus className="mr-2 h-4 w-4" />
+          Add Menu Item
+        </Button>
+      </div>
+
+      {/* Add/Edit Form */}
+      {isAddingItem && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{editingItem ? 'Edit Menu Item' : 'Add New Menu Item'}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <Label htmlFor="name">Item Name</Label>
+                  <Input
+                    id="name"
+                    value={formData.name}
+                    onChange={(e) => setFormData({...formData, name: e.target.value})}
+                    required
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="price">Price (₹)</Label>
+                  <Input
+                    id="price"
+                    type="number"
+                    step="0.01"
+                    value={formData.price}
+                    onChange={(e) => setFormData({...formData, price: e.target.value})}
+                    required
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="category">Category</Label>
+                  <Input
+                    id="category"
+                    value={formData.category}
+                    onChange={(e) => setFormData({...formData, category: e.target.value})}
+                    required
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="prep-time">Preparation Time (minutes)</Label>
+                  <Input
+                    id="prep-time"
+                    type="number"
+                    value={formData.preparation_time}
+                    onChange={(e) => setFormData({...formData, preparation_time: parseInt(e.target.value)})}
+                  />
+                </div>
+              </div>
+              <div>
+                <Label htmlFor="description">Description</Label>
+                <Textarea
+                  id="description"
+                  value={formData.description}
+                  onChange={(e) => setFormData({...formData, description: e.target.value})}
+                />
+              </div>
+              <div className="flex space-x-2">
+                <Button type="submit" className="bg-orange-600 hover:bg-orange-700">
+                  {editingItem ? 'Update Item' : 'Add Item'}
+                </Button>
+                <Button type="button" variant="outline" onClick={resetForm}>
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Menu Items List */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Menu Items ({menuItems.length})</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {menuItems.map((item) => (
+              <div key={item.id} className="border rounded-lg p-4 hover:shadow-md transition-shadow">
+                <div className="flex justify-between items-start mb-3">
+                  <div className="flex-1">
+                    <h3 className="font-semibold text-lg">{item.name}</h3>
+                    <p className="text-gray-600 text-sm mb-2">{item.description}</p>
+                    <div className="flex items-center justify-between">
+                      <span className="text-xl font-bold text-orange-600">₹{item.price}</span>
+                      <Badge variant="outline">{item.category}</Badge>
+                    </div>
+                    <p className="text-xs text-gray-500 mt-1">
+                      Prep time: {item.preparation_time} mins
+                    </p>
+                  </div>
+                </div>
+                <div className="flex space-x-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => startEdit(item)}
+                  >
+                    <Edit3 className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => deleteItem(item.id)}
+                    className="text-red-600 hover:text-red-700"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+};
+
+// Main App Component
 function App() {
   return (
-    <div className="App">
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
-    </div>
+    <RestaurantProvider>
+      <div className="min-h-screen bg-gray-50">
+        <BrowserRouter>
+          <Navigation />
+          <Routes>
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/orders" element={<Orders />} />
+            <Route path="/new-order" element={<NewOrder />} />
+            <Route path="/kot" element={<KOTScreen />} />
+            <Route path="/menu" element={<MenuManagement />} />
+          </Routes>
+        </BrowserRouter>
+      </div>
+    </RestaurantProvider>
   );
 }
 
